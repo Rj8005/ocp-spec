@@ -1,0 +1,9 @@
+{
+  "_comment": "Sent by a client on connect to claim an identity on the signaling server. The server maps this userId to the active WebSocket connection for the duration of the session.",
+  "type": "register",
+  "userId": "+918002057200",
+  "displayName": "Rahul Jha",
+  "clientVersion": "1.0.0",
+  "capabilities": ["voice", "bridge"],
+  "timestamp": "2026-05-15T10:23:41.000Z"
+}

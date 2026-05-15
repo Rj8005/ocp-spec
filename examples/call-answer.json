@@ -1,0 +1,12 @@
+{
+  "_comment": "Sent by the callee to accept an incoming call-invite. Contains the WebRTC SDP answer. The callId must match the invite. The server forwards this back to the caller to complete WebRTC negotiation.",
+  "type": "call-answer",
+  "callId": "c7f3a2e1-84bc-4d09-b17f-3e92a0f56d81",
+  "fromUserId": "+14165550100",
+  "toUserId": "+918002057200",
+  "sdpAnswer": {
+    "type": "answer",
+    "sdp": "v=0\r\no=- 8837741925647392011 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS stream1\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:Wm2R\r\na=ice-pwd:9pLnKqYxTvDcHsZaGjBuFrEi\r\na=ice-options:trickle\r\na=fingerprint:sha-256 1B:C3:D4:E5:F6:07:18:29:3A:4B:5C:6D:7E:8F:90:A1:B2:C3:D4:E5:F6:07:18:29:3A:4B:5C:6D:7E:8F:91\r\na=setup:active\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=sendrecv\r\na=msid:stream1 audio1\r\na=rtcp-mux\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=ssrc:1948302716 cname:ocp-stream-1\r\n"
+  },
+  "timestamp": "2026-05-15T10:24:09.000Z"
+}

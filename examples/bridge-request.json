@@ -1,0 +1,16 @@
+{
+  "_comment": "Sent by the OCP server to a registered bridge node when a call targets a real phone number. The bridge dials the E.164 number via its SIM or VoIP line and relays audio back into the WebRTC session.",
+  "type": "bridge-request",
+  "callId": "c7f3a2e1-84bc-4d09-b17f-3e92a0f56d81",
+  "bridgeNodeId": "bridge-node-tor-01",
+  "fromUserId": "+918002057200",
+  "targetNumber": "+14165550100",
+  "dialMethod": "gsm",
+  "rtpForward": {
+    "host": "relay.opencall.net",
+    "port": 49217,
+    "ssrc": 3271927838
+  },
+  "timeout": 30,
+  "timestamp": "2026-05-15T10:24:05.000Z"
+}

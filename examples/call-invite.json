@@ -1,0 +1,12 @@
+{
+  "_comment": "Sent by the caller to initiate a call. Contains the WebRTC SDP offer and call metadata. The server forwards this to the callee identified by toUserId.",
+  "type": "call-invite",
+  "callId": "c7f3a2e1-84bc-4d09-b17f-3e92a0f56d81",
+  "fromUserId": "+918002057200",
+  "toUserId": "+14165550100",
+  "sdpOffer": {
+    "type": "offer",
+    "sdp": "v=0\r\no=- 4611735080755974222 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS stream0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:Zx9K\r\na=ice-pwd:3vQmT1uLpRnYwJkHdFoGcBsE\r\na=ice-options:trickle\r\na=fingerprint:sha-256 4A:B2:C9:D1:E3:F5:07:18:29:3A:4B:5C:6D:7E:8F:90:A1:B2:C3:D4:E5:F6:07:18:29:3A:4B:5C:6D:7E:8F:90\r\na=setup:actpass\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=sendrecv\r\na=msid:stream0 audio0\r\na=rtcp-mux\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=ssrc:3271927838 cname:ocp-stream-0\r\n"
+  },
+  "timestamp": "2026-05-15T10:24:05.000Z"
+}
