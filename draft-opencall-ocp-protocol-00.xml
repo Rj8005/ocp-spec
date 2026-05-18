@@ -1,0 +1,609 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rfc SYSTEM "rfc2629.dtd">
+<?xml-stylesheet type='text/xsl' href='rfc2629.xslt' ?>
+<?rfc strict="yes" ?>
+<?rfc toc="yes" ?>
+<?rfc symrefs="yes" ?>
+<?rfc sortrefs="yes" ?>
+<?rfc compact="yes" ?>
+<?rfc subcompact="no" ?>
+
+<rfc category="info"
+     docName="draft-opencall-ocp-protocol-00"
+     ipr="trust200902"
+     submissionType="independent">
+
+  <front>
+    <title abbrev="OpenCall Protocol">
+      OpenCall Protocol (OCP) Version 1.0
+    </title>
+
+    <author fullname="Rahul Jha" initials="R." surname="Jha">
+      <organization>OpenCall Community</organization>
+      <address>
+        <email>rahul@opencall.net</email>
+        <uri>https://github.com/Rj8005/ocp-spec</uri>
+      </address>
+    </author>
+
+    <date month="May" year="2026"/>
+
+    <area>Applications and Real-Time</area>
+    <workgroup>Independent Submission</workgroup>
+
+    <keyword>VoIP</keyword>
+    <keyword>WebRTC</keyword>
+    <keyword>decentralized</keyword>
+    <keyword>calling</keyword>
+    <keyword>DHT</keyword>
+    <keyword>Ed25519</keyword>
+
+    <abstract>
+      <t>
+        The OpenCall Protocol (OCP) is an open, decentralized,
+        end-to-end encrypted communication protocol for voice calls
+        between any two devices on earth. It requires no central
+        authority, no carrier agreement, no phone number, and no
+        ongoing cost to operate. It reaches legacy GSM phone numbers
+        through a volunteer bridge network. OCP uses WebSocket for
+        signaling, WebRTC for media transport, a Kademlia DHT for
+        decentralized address resolution, and Ed25519 with
+        AES-GCM for cryptographic identity and message security.
+      </t>
+    </abstract>
+  </front>
+
+  <middle>
+
+    <section title="Introduction">
+      <t>
+        The global telephone network was designed in 1975. It charges
+        per minute for international calls despite the fact that the
+        underlying infrastructure is already paid for. Those charges
+        exist because of commercial agreements between carriers, not
+        because of any technical necessity.
+      </t>
+      <t>
+        Existing alternatives such as WhatsApp and Signal solve the
+        cost problem but introduce central server dependencies. They
+        require servers controlled by companies, cannot reach phones
+        without their specific app installed, and are subject to
+        government orders and company policy changes.
+      </t>
+      <t>
+        OCP is designed with seven properties: decentralized routing,
+        universal reachability, cryptographic security, zero cost,
+        self-sovereign identity, open implementation, and simplicity.
+      </t>
+
+      <section title="Requirements Language">
+        <t>
+          The key words "MUST", "MUST NOT", "REQUIRED", "SHALL",
+          "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY",
+          and "OPTIONAL" in this document are to be interpreted as
+          described in RFC 2119.
+        </t>
+      </section>
+    </section>
+
+    <section title="Terminology">
+      <t>
+        <list style="hanging">
+          <t hangText="OCP Node:">
+            Any device running OCP software.
+          </t>
+          <t hangText="OCP Address:">
+            A cryptographic identifier of the form ocp:&lt;hex&gt;
+            where hex is the SHA-256 hash of the node's Ed25519
+            public key.
+          </t>
+          <t hangText="Bootstrap Node:">
+            A well-known OCP node that helps new nodes join the
+            Kademlia DHT network.
+          </t>
+          <t hangText="Bridge Node:">
+            An OCP node with GSM capability that can dial real
+            phone numbers and bridge audio via WebRTC.
+          </t>
+          <t hangText="DHT:">
+            Distributed Hash Table. A decentralized key-value
+            store used for address resolution.
+          </t>
+          <t hangText="Signal Server:">
+            An OCP node that routes WebSocket signaling messages
+            between clients during call setup.
+          </t>
+        </list>
+      </t>
+    </section>
+
+    <section title="Protocol Overview">
+      <t>
+        OCP operates in five layers:
+      </t>
+      <t>
+        <list style="numbers">
+          <t>Identity Layer: Ed25519 key pairs generate self-sovereign
+          OCP addresses requiring no central registration.</t>
+          <t>Discovery Layer: Kademlia DHT maps OCP addresses to
+          current IP endpoints with no central server.</t>
+          <t>Transport Layer: WebSocket for signaling, WebRTC with
+          DTLS-SRTP for encrypted peer-to-peer audio.</t>
+          <t>Security Layer: Ed25519 signing on all messages,
+          AES-GCM encryption, Double Ratchet forward secrecy.</t>
+          <t>Bridge Layer: Volunteer Android devices dial GSM numbers
+          and bridge audio back via WebRTC.</t>
+        </list>
+      </t>
+      <t>
+        Call routing priority from fastest to slowest:
+        direct P2P, STUN-assisted P2P, TURN relay, GSM bridge,
+        ENUM SIP, store-and-forward, SMS invitation.
+      </t>
+    </section>
+
+    <section title="Identity Layer">
+      <t>
+        Every OCP implementation MUST generate an Ed25519 key pair
+        on first run using a cryptographically secure random number
+        generator.
+      </t>
+
+      <section title="Key Generation">
+        <t>
+          The private key is a 32-byte random seed. The public key
+          is derived deterministically from the private key using
+          the Ed25519 algorithm as specified in RFC 8032.
+        </t>
+        <t>
+          For key exchange, an X25519 key pair MUST be derived from
+          the Ed25519 key pair. The private key storage MUST encrypt
+          the private key before writing to disk.
+        </t>
+      </section>
+
+      <section title="OCP Address Format">
+        <t>
+          The OCP address is computed as follows:
+        </t>
+        <figure>
+          <artwork><![CDATA[
+fingerprint = SHA-256(ed25519_public_key_bytes)
+ocp_address = "ocp:" || hex_encode(fingerprint)
+
+Example:
+ocp:8f3a2b9c7d1e4f6a5b2c9d8e7f1a2b3c
+    4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a
+          ]]></artwork>
+        </figure>
+        <t>
+          An OCP address is 68 characters: the prefix "ocp:" followed
+          by 64 hexadecimal characters encoding the 32-byte SHA-256
+          fingerprint.
+        </t>
+      </section>
+    </section>
+
+    <section title="Discovery Layer">
+      <t>
+        OCP uses a Kademlia Distributed Hash Table for decentralized
+        address resolution. The DHT stores mappings from OCP addresses
+        to current IP endpoints.
+      </t>
+
+      <section title="DHT Parameters">
+        <t>
+          <list style="hanging">
+            <t hangText="Key space:">160 bits (SHA-1 of content)</t>
+            <t hangText="Distance metric:">XOR</t>
+            <t hangText="k-bucket size:">k = 20</t>
+            <t hangText="Parallel lookups:">alpha = 3</t>
+            <t hangText="Record TTL:">3600 seconds (default)</t>
+            <t hangText="Record refresh:">Every 55 minutes</t>
+          </list>
+        </t>
+      </section>
+
+      <section title="Bootstrap Process">
+        <t>
+          New nodes MUST connect to at least one bootstrap node on
+          startup. Bootstrap node addresses are hardcoded in client
+          implementations. The community maintains a list at
+          github.com/opencall/ocp-spec.
+        </t>
+      </section>
+
+      <section title="Phone Number Binding">
+        <t>
+          Users MAY optionally bind their phone number to their
+          OCP address by storing a DHT record with key
+          "phone:+E164number" and value being their OCP address.
+          This binding is signed with the user's Ed25519 private key.
+        </t>
+      </section>
+    </section>
+
+    <section title="Transport Layer">
+      <section title="Signaling Transport">
+        <t>
+          OCP uses WebSocket Secure (WSS) as defined in RFC 6455
+          for signaling. The default port is 5000. TLS 1.3 is
+          REQUIRED. The WebSocket subprotocol identifier is "ocp-1.0".
+        </t>
+      </section>
+
+      <section title="Media Transport">
+        <t>
+          OCP uses WebRTC as defined by W3C and IETF for peer-to-peer
+          audio. DTLS 1.3 is REQUIRED for media encryption.
+          SRTP with AES-128-GCM MUST be used for audio.
+          The Opus codec MUST be supported.
+        </t>
+      </section>
+
+      <section title="NAT Traversal">
+        <t>
+          Implementations MUST support ICE as defined in RFC 8445.
+          Implementations MUST support STUN as defined in RFC 8489.
+          Implementations SHOULD support TURN as defined in RFC 8656
+          for fallback when direct connection fails.
+        </t>
+      </section>
+    </section>
+
+    <section title="Security Layer">
+      <section title="Threat Model">
+        <t>
+          OCP is designed to resist passive surveillance, active
+          interception, replay attacks, identity spoofing, network
+          takedown, and denial of service attacks.
+        </t>
+      </section>
+
+      <section title="Message Signing">
+        <t>
+          Every OCP message MUST be signed with the sender's
+          Ed25519 private key as specified in RFC 8032.
+          Recipients MUST verify the signature before processing.
+          Messages with invalid signatures MUST be silently dropped.
+        </t>
+      </section>
+
+      <section title="Message Encryption">
+        <t>
+          Message bodies MUST be encrypted using AES-256-GCM.
+          The encryption key MUST be derived via ECDH key exchange
+          combined with HKDF-SHA-256 as specified in RFC 5869.
+          A fresh ephemeral key pair MUST be generated per message.
+        </t>
+      </section>
+
+      <section title="Forward Secrecy">
+        <t>
+          Implementations SHOULD implement the Double Ratchet
+          Algorithm for forward secrecy in ongoing sessions.
+          Compromise of any session key MUST NOT expose past or
+          future messages.
+        </t>
+      </section>
+
+      <section title="Replay Protection">
+        <t>
+          Every message MUST include a timestamp field containing
+          the Unix timestamp in seconds. Recipients MUST reject
+          messages where the absolute difference between the message
+          timestamp and current time exceeds 300 seconds.
+          Message IDs MUST be deduplicated within a one-hour window.
+        </t>
+      </section>
+    </section>
+
+    <section title="Message Format">
+      <t>
+        Every OCP message is a JSON object with the following fields:
+      </t>
+      <figure>
+        <artwork><![CDATA[
+{
+  "ocp":       "1.0",
+  "id":        "<uuid-v4>",
+  "timestamp": 1716789012,
+  "to":        "ocp:8f3a2b9c...",
+  "from":      "ocp:2a4b6c8d...",
+  "type":      "<message-type>",
+  "body":      "<base64-encrypted-body>",
+  "signature": "<base64-ed25519-signature>"
+}
+        ]]></artwork>
+      </figure>
+
+      <section title="Required Fields">
+        <t>
+          All fields shown above are REQUIRED in every message.
+          The "ocp" field MUST be "1.0" for this version.
+          The "id" field MUST be a UUID version 4.
+          The "timestamp" field MUST be a Unix timestamp in seconds.
+          The "signature" field MUST be a base64-encoded Ed25519
+          signature over all other fields.
+        </t>
+      </section>
+    </section>
+
+    <section title="Message Types">
+      <t>
+        OCP defines the following message types:
+      </t>
+      <texttable>
+        <ttcol>Type</ttcol>
+        <ttcol>Direction</ttcol>
+        <ttcol>Description</ttcol>
+        <c>call.invite</c><c>A to B</c>
+        <c>Initiates a call with SDP offer</c>
+        <c>call.ring</c><c>server to A</c>
+        <c>Confirms call is ringing at B</c>
+        <c>call.answer</c><c>B to A</c>
+        <c>Accepts call with SDP answer</c>
+        <c>call.reject</c><c>B to A</c>
+        <c>Declines the call</c>
+        <c>call.end</c><c>either</c>
+        <c>Terminates active call</c>
+        <c>call.ice</c><c>either</c>
+        <c>ICE candidate exchange</c>
+        <c>call.hold</c><c>either</c>
+        <c>Puts call on hold</c>
+        <c>message.send</c><c>A to B</c>
+        <c>Sends a text message</c>
+        <c>message.deliver</c><c>B to A</c>
+        <c>Confirms message delivery</c>
+        <c>presence.update</c><c>broadcast</c>
+        <c>Announces availability status</c>
+        <c>identity.announce</c><c>broadcast</c>
+        <c>Announces public key to network</c>
+        <c>bridge.request</c><c>server to relay</c>
+        <c>Asks relay to dial a phone number</c>
+        <c>bridge.connected</c><c>relay to server</c>
+        <c>Confirms GSM call connected</c>
+        <c>node.ping</c><c>either</c>
+        <c>Keepalive ping</c>
+      </texttable>
+    </section>
+
+    <section title="Call Flow">
+      <section title="Direct OCP-to-OCP Call">
+        <t>
+          When both parties are registered on OCP the call
+          flows as follows:
+        </t>
+        <figure>
+          <artwork><![CDATA[
+Alice              Signal Server           Bob
+  |---call.invite-------->|                |
+  |<--call.ring-----------|                |
+  |                       |--incoming_call->|
+  |                       |<--call.answer---|
+  |<--answered------------|                |
+  |---sdp_offer---------->|---sdp_offer--->|
+  |<--sdp_answer----------|<--sdp_answer---|
+  |---ice---------------->|---ice--------->|
+  |<========= WebRTC P2P Audio ===========>|
+  |---call.end----------->|---call.end---->|
+          ]]></artwork>
+        </figure>
+      </section>
+
+      <section title="Bridge Call to GSM Phone">
+        <t>
+          When the destination has no OCP client the bridge
+          protocol is used:
+        </t>
+        <figure>
+          <artwork><![CDATA[
+Alice          Signal Server       Bridge Node      GSM Phone
+  |---call------->|                    |                |
+  |               |---bridge.request-->|                |
+  |               |                   |---GSM DIAL----->|
+  |               |                   |               rings
+  |               |<--bridge.connected-|                |
+  |<=== WebRTC ===>|<===== WebRTC =====>|<=== GSM =====>|
+  |---call.end--->|---relay_hangup---->|---GSM HANGUP-->|
+          ]]></artwork>
+        </figure>
+      </section>
+    </section>
+
+    <section title="Bridge Protocol">
+      <t>
+        Bridge nodes are volunteer Android devices that connect
+        to the OCP signal server and accept relay tasks. When the
+        signal server cannot reach the destination via OCP it
+        selects an available bridge node and sends a bridge.request
+        message containing the GSM phone number to dial.
+      </t>
+      <t>
+        Bridge nodes MUST register in the DHT with their country
+        code and area codes to enable automatic selection.
+        Bridge nodes MUST NOT record audio or store call metadata
+        beyond what is necessary for active call routing.
+      </t>
+    </section>
+
+    <section title="IANA Considerations">
+      <t>
+        This document requests no IANA actions at this time.
+        A future revision of this document may request registration
+        of the "ocp" URI scheme and a WebSocket subprotocol
+        identifier "ocp-1.0".
+      </t>
+    </section>
+
+    <section title="Security Considerations">
+      <t>
+        OCP provides end-to-end encryption for all signaling
+        messages. Audio is encrypted using DTLS-SRTP in WebRTC.
+        Private keys never leave the user's device. Relay nodes
+        can see destination phone numbers but cannot decrypt audio.
+        Users should verify OCP addresses out of band for
+        high-security communications.
+      </t>
+      <t>
+        The DHT is a distributed system and nodes may be
+        operated by untrusted parties. All DHT records are signed
+        by the originating node. Implementations MUST verify
+        DHT record signatures before trusting them.
+      </t>
+    </section>
+
+  </middle>
+
+  <back>
+    <references title="Normative References">
+      <reference anchor="RFC2119">
+        <front>
+          <title>Key words for use in RFCs to Indicate
+          Requirement Levels</title>
+          <author initials="S." surname="Bradner"
+                  fullname="S. Bradner"/>
+          <date month="March" year="1997"/>
+        </front>
+        <seriesInfo name="BCP" value="14"/>
+        <seriesInfo name="RFC" value="2119"/>
+      </reference>
+      <reference anchor="RFC6455">
+        <front>
+          <title>The WebSocket Protocol</title>
+          <author initials="I." surname="Fette"
+                  fullname="I. Fette"/>
+          <author initials="A." surname="Melnikov"
+                  fullname="A. Melnikov"/>
+          <date month="December" year="2011"/>
+        </front>
+        <seriesInfo name="RFC" value="6455"/>
+      </reference>
+      <reference anchor="RFC8032">
+        <front>
+          <title>Edwards-Curve Digital Signature Algorithm
+          (EdDSA)</title>
+          <author initials="S." surname="Josefsson"
+                  fullname="S. Josefsson"/>
+          <author initials="I." surname="Liusvaara"
+                  fullname="I. Liusvaara"/>
+          <date month="January" year="2017"/>
+        </front>
+        <seriesInfo name="RFC" value="8032"/>
+      </reference>
+      <reference anchor="RFC5869">
+        <front>
+          <title>HMAC-based Extract-and-Expand Key Derivation
+          Function (HKDF)</title>
+          <author initials="H." surname="Krawczyk"
+                  fullname="H. Krawczyk"/>
+          <author initials="P." surname="Eronen"
+                  fullname="P. Eronen"/>
+          <date month="May" year="2010"/>
+        </front>
+        <seriesInfo name="RFC" value="5869"/>
+      </reference>
+      <reference anchor="RFC8445">
+        <front>
+          <title>Interactive Connectivity Establishment
+          (ICE): A Protocol for Network Address Translator
+          (NAT) Traversal</title>
+          <author initials="A." surname="Keranen"
+                  fullname="A. Keranen"/>
+          <author initials="C." surname="Holmberg"
+                  fullname="C. Holmberg"/>
+          <author initials="J." surname="Rosenberg"
+                  fullname="J. Rosenberg"/>
+          <date month="July" year="2018"/>
+        </front>
+        <seriesInfo name="RFC" value="8445"/>
+      </reference>
+      <reference anchor="RFC8489">
+        <front>
+          <title>Session Traversal Utilities for NAT
+          (STUN)</title>
+          <author initials="M." surname="Petit-Huguenin"
+                  fullname="M. Petit-Huguenin"/>
+          <author initials="G." surname="Salgueiro"
+                  fullname="G. Salgueiro"/>
+          <author initials="J." surname="Rosenberg"
+                  fullname="J. Rosenberg"/>
+          <author initials="D." surname="Wing"
+                  fullname="D. Wing"/>
+          <author initials="R." surname="Mahy"
+                  fullname="R. Mahy"/>
+          <author initials="P." surname="Matthews"
+                  fullname="P. Matthews"/>
+          <date month="March" year="2020"/>
+        </front>
+        <seriesInfo name="RFC" value="8489"/>
+      </reference>
+      <reference anchor="RFC8656">
+        <front>
+          <title>Traversal Using Relays around NAT
+          (TURN)</title>
+          <author initials="T." surname="Reddy"
+                  fullname="T. Reddy"/>
+          <author initials="A." surname="Johnston"
+                  fullname="A. Johnston"/>
+          <author initials="P." surname="Matthews"
+                  fullname="P. Matthews"/>
+          <author initials="J." surname="Rosenberg"
+                  fullname="J. Rosenberg"/>
+          <date month="February" year="2020"/>
+        </front>
+        <seriesInfo name="RFC" value="8656"/>
+      </reference>
+    </references>
+
+    <references title="Informative References">
+      <reference anchor="RFC7748">
+        <front>
+          <title>Elliptic Curves for Security</title>
+          <author initials="A." surname="Langley"
+                  fullname="A. Langley"/>
+          <author initials="M." surname="Hamburg"
+                  fullname="M. Hamburg"/>
+          <author initials="S." surname="Turner"
+                  fullname="S. Turner"/>
+          <date month="January" year="2016"/>
+        </front>
+        <seriesInfo name="RFC" value="7748"/>
+      </reference>
+      <reference anchor="RFC8446">
+        <front>
+          <title>The Transport Layer Security (TLS) Protocol
+          Version 1.3</title>
+          <author initials="E." surname="Rescorla"
+                  fullname="E. Rescorla"/>
+          <date month="August" year="2018"/>
+        </front>
+        <seriesInfo name="RFC" value="8446"/>
+      </reference>
+      <reference anchor="RFC6716">
+        <front>
+          <title>Definition of the Opus Audio Codec</title>
+          <author initials="J." surname="Valin"
+                  fullname="J. Valin"/>
+          <author initials="K." surname="Vos"
+                  fullname="K. Vos"/>
+          <author initials="T." surname="Terriberry"
+                  fullname="T. Terriberry"/>
+          <date month="September" year="2012"/>
+        </front>
+        <seriesInfo name="RFC" value="6716"/>
+      </reference>
+      <reference anchor="OCP-SPEC">
+        <front>
+          <title>OpenCall Protocol Specification v1.0</title>
+          <author initials="R." surname="Jha"
+                  fullname="Rahul Jha"/>
+          <date year="2026"/>
+        </front>
+        <seriesInfo name="GitHub"
+          value="https://github.com/Rj8005/ocp-spec"/>
+      </reference>
+    </references>
+  </back>
+
+</rfc>
